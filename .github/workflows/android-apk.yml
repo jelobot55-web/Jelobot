@@ -1,4 +1,4 @@
-name: Build and publish Jelobot APK
+name: Build and publish JL Robot APK
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: jelobot-android-build
+  group: jl-robot-android-build
   cancel-in-progress: true
 
 jobs:
@@ -25,69 +25,28 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract Android project
-        shell: bash
-        run: |
-          set -euo pipefail
-          if find . -name gradlew -type f -print -quit | grep -q .; then
-            echo "Android project already present."
-          else
-            ZIP="$(find . -maxdepth 1 -type f -name 'Jelo-*.zip' -print -quit)"
-            if [ -z "$ZIP" ]; then
-              echo "::error::No se encontró gradlew ni un archivo Jelo-*.zip en la raíz."
-              exit 1
-            fi
-            mkdir -p extracted
-            unzip -q "$ZIP" -d extracted
-          fi
-          WRAPPER="$(find . -type f -name gradlew -not -path './.git/*' -print -quit)"
-          if [ -z "$WRAPPER" ]; then
-            echo "::error::El ZIP no contiene gradlew. Se necesita revisar la estructura del proyecto Android."
-            find . -maxdepth 4 -type f \( -name 'settings.gradle*' -o -name 'build.gradle*' -o -name 'gradle-wrapper.properties' \) -print
-            exit 1
-          fi
-          PROJECT_DIR="$(dirname "$WRAPPER")"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          chmod +x "$WRAPPER"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Build debug APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PROJECT_DIR"
-          ./gradlew --no-daemon assembleDebug
-
-      - name: Find APK
-        id: apk
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
-          if [ -z "$APK" ]; then
-            echo "::error::La compilación terminó pero no se encontró el APK."
-            exit 1
-          fi
-          mkdir -p "$GITHUB_WORKSPACE/dist"
-          cp "$APK" "$GITHUB_WORKSPACE/dist/Jelobot-debug.apk"
-          echo "path=dist/Jelobot-debug.apk" >> "$GITHUB_OUTPUT"
+        run: gradle --no-daemon assembleDebug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Jelobot-APK
-          path: dist/Jelobot-debug.apk
+          name: JL-Robot-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish latest APK release
+      - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Jelobot - compilación ${{ github.run_number }}
+          name: JL Robot - compilación ${{ github.run_number }}
           prerelease: true
           make_latest: true
           overwrite_files: true
-          files: dist/Jelobot-debug.apk
+          files: app/build/outputs/apk/debug/app-debug.apk
