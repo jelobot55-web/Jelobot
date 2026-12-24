@@ -26,6 +26,31 @@ jobs:
             --output /tmp/jelo-source.zip
           unzip -q /tmp/jelo-source.zip -d /tmp/jelo-source
           test -f /tmp/jelo-source/jelo/app/build.gradle.kts
+          # Set the installed app's visible name to JL Robot.
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root = Path("/tmp/jelo-source/jelo/app/src/main")
+          ns = "{http://schemas.android.com/apk/res/android}"
+          found = False
+          for strings in root.glob("res/values*/strings.xml"):
+              tree = ET.parse(strings)
+              changed = False
+              for item in tree.getroot().findall("string"):
+                  if item.get("name") == "app_name":
+                      item.text = "JL Robot"
+                      changed = found = True
+              if changed:
+                  tree.write(strings, encoding="utf-8", xml_declaration=True)
+          manifest = root / "AndroidManifest.xml"
+          tree = ET.parse(manifest)
+          app = tree.getroot().find("application")
+          if app is None:
+              raise SystemExit("Android manifest has no application element")
+          app.set(ns + "label", "@string/app_name")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          print("Application label set to JL Robot; app_name resource found:", found)
+          PY
           # Keep the recovered source namespace, but restore the original JL Robot app ID.
           sed -i 's/applicationId = "com.jl.nanobot"/applicationId = "com.jl.robot"/' /tmp/jelo-source/jelo/app/build.gradle.kts
           sed -i 's/versionCode = 80/versionCode = 81/' /tmp/jelo-source/jelo/app/build.gradle.kts
