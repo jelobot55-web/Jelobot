@@ -31,6 +31,7 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
           root = Path("/tmp/jelo-source/jelo/app/src/main")
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
           ns = "{http://schemas.android.com/apk/res/android}"
           found = False
           for strings in root.glob("res/values*/strings.xml"):
