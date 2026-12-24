@@ -19,34 +19,48 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Recover original Android project
+        run: |
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/jelobot55-web/Jelobot/d0f2f1b39bd9ab18d62fbbf05566a1efd0b8d00f/Jelo-8.0_120713.zip \
+            --output /tmp/jelo-source.zip
+          unzip -q /tmp/jelo-source.zip -d /tmp/jelo-source
+          test -f /tmp/jelo-source/jelo/app/build.gradle.kts
+          echo "Recovered source archive:"
+          find /tmp/jelo-source/jelo/app/src/main -maxdepth 5 -type f | sort
+          echo "Application Gradle configuration:"
+          cat /tmp/jelo-source/jelo/app/build.gradle.kts
+          echo "Project Gradle configuration:"
+          cat /tmp/jelo-source/jelo/settings.gradle.kts
+          echo "Manifest package/application settings:"
+          grep -nE 'package=|application|activity|service' /tmp/jelo-source/jelo/app/src/main/AndroidManifest.xml || true
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Build recovered Android project
+        working-directory: /tmp/jelo-source/jelo
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JL-Robot-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: JL-Robot-Recovered-APK
+          path: /tmp/jelo-source/jelo/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: JL Robot - compilación ${{ github.run_number }}
+          tag_name: recovered-build-${{ github.run_number }}
+          name: JL Robot - reconstruida desde el proyecto recuperado ${{ github.run_number }}
           prerelease: true
-          make_latest: true
+          make_latest: false
           overwrite_files: true
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: /tmp/jelo-source/jelo/app/build/outputs/apk/debug/*.apk
