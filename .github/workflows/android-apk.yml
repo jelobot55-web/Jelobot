@@ -43,6 +43,19 @@ jobs:
                       changed = found = True
               if changed:
                   tree.write(strings, encoding="utf-8", xml_declaration=True)
+          if not found:
+              values = root / "res/values"
+              values.mkdir(parents=True, exist_ok=True)
+              strings = values / "strings.xml"
+              if strings.exists():
+                  tree = ET.parse(strings)
+                  resources = tree.getroot()
+              else:
+                  resources = ET.Element("resources")
+                  tree = ET.ElementTree(resources)
+              ET.SubElement(resources, "string", {"name": "app_name"}).text = "JL Robot"
+              tree.write(strings, encoding="utf-8", xml_declaration=True)
+              found = True
           manifest = root / "AndroidManifest.xml"
           tree = ET.parse(manifest)
           app = tree.getroot().find("application")
